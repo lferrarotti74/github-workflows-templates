@@ -112,6 +112,55 @@ Operational tips:
 - If `dev` is protected, enable “Allow GitHub Actions to push to protected branches” or configure appropriate bypass rules.
 - The workflow pushes only when `main` is not already contained in `dev` (idempotent).
 
+## Docker Hub Description (Reusable)
+
+Publishes a Markdown file from your repository as the Docker Hub repository overview. Edits made directly on the Docker Hub website are overwritten.
+
+- Recommended triggers:
+  - `push` to the publish branch, filtered by `paths` to the published file and the caller workflow.
+  - `workflow_dispatch` for manual syncs.
+- Minimal permissions:
+  - `contents: read`
+- Triggers, path filters and concurrency belong in the caller; `workflow_call` cannot filter by path.
+
+Caller example:
+
+```
+name: Sync Docker Hub description
+
+on:
+  push:
+    branches: [ main ]        # keep in step with publish_branch
+    paths:
+      - 'DOCKERHUB.md'        # keep in step with readme_filepath
+      - '.github/workflows/dockerhub-description.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub-description-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    uses: lferrarotti74/github-workflows-templates/.github/workflows/dockerhub-description.yml@<commit-sha>
+    with:
+      repository: lferrarotti74/speedtest-ookla
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+```
+
+Notes:
+- Only runs on `publish_branch` (default `main`) publish; on any other ref the job is skipped.
+- The file defaults to `./DOCKERHUB.md` (`readme_filepath`). Docker Hub limits it to 25,000 bytes; longer content is truncated.
+- `short_description` is limited to 100 bytes. When empty, it is not sent, so the existing one is kept.
+- `enable_url_completion: true` turns relative links and images into absolute GitHub URLs.
+- The publishing action asks for a Docker Hub token with `read/write/delete` scope.
+- Keep `github.ref` in the concurrency group, so a manual run from another branch cannot cancel a publish in progress.
+
 ## Pinning Strategy
 
 - Prefer pinning to a commit SHA (immutable) for production use. Released tags (e.g., `@v0.1.0`) can be used for testing/non‑production. Avoid floating refs like `@main`.

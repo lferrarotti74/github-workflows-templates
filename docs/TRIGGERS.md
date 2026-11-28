@@ -139,6 +139,48 @@ jobs:
     uses: lferrarotti74/github-workflows-templates/.github/workflows/create-release.yml@<commit-sha>
 ```
 
+## Docker Hub Description
+
+- Recommended triggers:
+  - `push` to `main`, with `paths` limited to the published file and the caller workflow.
+  - `workflow_dispatch` for manual syncs.
+- Minimal permissions:
+  - `contents: read`
+- Best practice:
+  - Set `concurrency` in the caller, with `github.ref` in the group.
+- Notes:
+  - Provide Docker Hub secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+  - Only runs on `publish_branch` (default `main`) publish. If you change it, change `on.push.branches` too.
+  - Triggers and path filters must be in the caller; `workflow_call` cannot filter by path.
+
+Caller skeleton:
+
+```yaml
+on:
+  push:
+    branches: [ main ]        # keep in step with publish_branch
+    paths:
+      - 'DOCKERHUB.md'        # keep in step with readme_filepath
+      - '.github/workflows/dockerhub-description.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub-description-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    uses: lferrarotti74/github-workflows-templates/.github/workflows/dockerhub-description.yml@<commit-sha>
+    with:
+      repository: lferrarotti74/speedtest-ookla
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+```
+
 ---
 
 ## Finding the Commit SHA
