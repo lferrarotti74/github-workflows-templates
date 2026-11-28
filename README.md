@@ -67,6 +67,7 @@ uses: <owner>/<repo>/.github/workflows/<workflow>@<commit-sha>
 | **sync-main-to-dev.yml** | Branch synchronization that merges `main` into `dev` when needed; supports manual and scheduled runs. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/sync-main-to-dev.yml@<commit-sha>` |
 | **create-release.yml** | Automated tag validation and GitHub Release creation with optional dry-run and assets packaging. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/create-release.yml@<commit-sha>` |
 | **dependabot-reviewer.yml** | Dependabot PR reviewer/manager: auto-labels, enforces policies, and streamlines update workflows. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/dependabot-reviewer.yml@<commit-sha>` |
+| **dockerhub-description.yml** | Publishes a Markdown file (default `DOCKERHUB.md`) as the Docker Hub repository overview, only from the publish branch. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/dockerhub-description.yml@<commit-sha>` |
 
 ---
 

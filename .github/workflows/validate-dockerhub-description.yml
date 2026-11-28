@@ -1,0 +1,38 @@
+name: "Validate: Docker Hub Description"
+
+# Checks only the branch guard: nothing is ever published, and no real
+# credentials are used. It does not test login or publishing.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: lferrarotti74/github-workflows-templates/.github/workflows/dockerhub-description.yml@main
+    with:
+      # Placeholders: if the guard ever failed, the missing file would stop
+      # the action before it contacts Docker Hub.
+      repository: validation/never-publish
+      readme_filepath: ./validation-never-publish.md
+      publish_branch: validation-never-publish   # never create this branch
+    secrets:
+      DOCKERHUB_USERNAME: not-a-real-user
+      DOCKERHUB_TOKEN: not-a-real-token
+
+  assert_skipped:
+    needs: [validate]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assert the publish job was skipped
+        env:
+          RESULT: ${{ needs.validate.result }}
+        run: |
+          if [ "$RESULT" != "skipped" ]; then
+            echo "::error::validate expected 'skipped' but was '$RESULT' (the publish_branch guard did not block)"
+            exit 1
+          fi
+          echo "OK: the publish job was skipped."

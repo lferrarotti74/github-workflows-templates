@@ -20,6 +20,18 @@ All reusable workflows accept inputs from caller workflows.
 | `sonar_organization`       | SonarQube organization when sonar scan is enabled.                                           | No       | `""`                     |
 | `enable_base_update_detection` | Detect Alpine base updates on scheduled runs to optionally skip builds when unchanged.   | No       | `true`                    |
 
+### Docker Hub Description (`dockerhub-description.yml`)
+
+| Input Name              | Description                                                                     | Required | Default          |
+| ----------------------- | ------------------------------------------------------------------------------- | -------- | ---------------- |
+| `repository`            | Docker Hub repository to update (e.g., `lferrarotti74/speedtest-ookla`).        | Yes      | —                |
+| `readme_filepath`       | Path to the Markdown file to publish.                                           | No       | `./DOCKERHUB.md` |
+| `short_description`     | Short description, max 100 bytes. Empty keeps the existing one.                 | No       | `""`             |
+| `publish_branch`        | Only runs on this branch publish.                                               | No       | `main`           |
+| `enable_url_completion` | Turn relative URLs in the published file into absolute GitHub URLs.             | No       | `false`          |
+
+Required secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (the publishing action asks for `read/write/delete` scope).
+
 ## 2. Repository Secrets
 
 All secrets must be configured in **Settings → Secrets and Variables → Actions** of each repository using the workflow.
