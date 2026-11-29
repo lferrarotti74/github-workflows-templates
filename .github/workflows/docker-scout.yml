@@ -42,6 +42,11 @@ on:
         required: false
         type: boolean
         default: true
+      recommendations:
+        description: "Run Scout base image recommendations. Set to false if they fail with 'image has no base image'"
+        required: false
+        type: boolean
+        default: true
       organization:
         description: "Docker Scout organization (empty uses the org tied to the Docker Hub login)"
         required: false
@@ -197,7 +202,7 @@ jobs:
         if: github.event_name == 'pull_request' && steps.check-dockerfile.outputs.has_dockerfile == 'true'
         uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
         with:
-          command: cves,recommendations,compare
+          command: ${{ inputs.recommendations && 'cves,recommendations,compare' || 'cves,compare' }}
           image: ${{ env.IMAGE_REF }}
           to: ${{ env.REGISTRY }}/${{ env.IMAGE_LC }}:${{ env.COMPARE_TAG }}
           ignore-base: ${{ inputs.ignore_base }}
@@ -213,7 +218,7 @@ jobs:
         if: github.event_name != 'pull_request' || steps.check-dockerfile.outputs.has_dockerfile != 'true'
         uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
         with:
-          command: cves,recommendations
+          command: ${{ inputs.recommendations && 'cves,recommendations' || 'cves' }}
           image: ${{ env.IMAGE_REF }}
           ignore-base: ${{ inputs.ignore_base }}
           ignore-unchanged: true

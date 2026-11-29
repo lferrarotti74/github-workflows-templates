@@ -38,6 +38,11 @@ on:
         required: false
         type: boolean
         default: true
+      recommendations:
+        description: 'Run base image recommendations (false if the base image cannot be identified)'
+        required: false
+        type: boolean
+        default: true
       run_policy_gate_test:
         description: 'Also run the negative policy-gate test (its called job is expected to fail, so the run ends red)'
         required: false
@@ -80,6 +85,7 @@ jobs:
       env_file_path: ${{ inputs.env_file_path }}
       version_var_name: ${{ inputs.version_var_name }}
       ignore_base: ${{ inputs.ignore_base }}
+      recommendations: ${{ inputs.recommendations }}
       enable_policy_evaluation: true
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
