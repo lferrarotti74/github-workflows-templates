@@ -3,7 +3,6 @@ name: Create Release (Reusable)
 
 permissions:
   contents: write
-  packages: write
 
 on:
   workflow_call:
@@ -22,6 +21,11 @@ on:
         required: false
         type: boolean
         default: false
+      generate_notes:
+        description: 'Generate release notes automatically'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   create-release:
@@ -115,6 +119,20 @@ jobs:
           echo "🛠 Dry-run mode — no tag/release/archives creation."
           echo "Would create release for tag: $TAG"
 
+      - name: Preview release notes
+        if: ${{ steps.vars.outputs.DRY_RUN == 'true' && inputs.generate_notes }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.vars.outputs.TAG }}
+        run: |
+          NOTES=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body)
+          {
+            echo "## Release notes preview: $TAG"
+            echo
+            echo "$NOTES"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Create git tag and push
         if: ${{ steps.vars.outputs.DRY_RUN != 'true' }}
         env:
@@ -130,16 +148,22 @@ jobs:
           TAG: ${{ steps.vars.outputs.TAG }}
         run: |
           mkdir -p release
+          # Exact names at any depth; other dotfiles such as .gitkeep stay in
+          EXCLUDES=()
+          for name in .github .git .gitignore .gitattributes .gitmodules; do
+            EXCLUDES+=(":(exclude,glob)**/$name" ":(exclude,glob)**/$name/**")
+          done
           git archive --format=tar.gz --prefix="$PREFIX" HEAD \
-            -- . ':!*.git*' '.github' > "release/$TAG.tar.gz"
+            -- . "${EXCLUDES[@]}" > "release/$TAG.tar.gz"
           git archive --format=zip --prefix="$PREFIX" HEAD \
-            -- . ':!*.git*' '.github' > "release/$TAG.zip"
+            -- . "${EXCLUDES[@]}" > "release/$TAG.zip"
 
       - name: Create GitHub Release and upload assets
         if: ${{ steps.vars.outputs.DRY_RUN != 'true' }}
         uses: softprops/action-gh-release@6da8fa9354ddfdc4aeace5fc48d7f679b5214090 # v2
         with:
           tag_name: ${{ steps.vars.outputs.TAG }}
+          generate_release_notes: ${{ inputs.generate_notes }}
           files: |
             release/${{ steps.vars.outputs.TAG }}.tar.gz
             release/${{ steps.vars.outputs.TAG }}.zip

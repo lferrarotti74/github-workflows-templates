@@ -38,6 +38,14 @@ on:
         required: false
         type: boolean
         default: false
+      generate_notes:
+        description: 'Generate release notes automatically'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
 
 jobs:
   call-reusable:
@@ -46,8 +54,7 @@ jobs:
       tag: ${{ inputs.tag }}
       dry_run: ${{ inputs.dry_run }}
       force: ${{ inputs.force }}
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      generate_notes: ${{ inputs.generate_notes }}
 ```
 
 Then trigger it manually from the **Actions** tab in your repo.
@@ -56,21 +63,20 @@ Then trigger it manually from the **Actions** tab in your repo.
 
 ## Inputs
 
-| Input     | Type    | Default | Required | Description                                                   |
-| --------- | ------- | ------- | -------- | ------------------------------------------------------------- |
-| `tag`     | string  | —       | ✅        | The tag to create, e.g. `v1.2.0`, `v6.12-r0`, `v1.0.0-beta.1` |
-| `dry_run` | boolean | `true`  | ❌        | When true, simulates the release without creating it          |
-| `force`   | boolean | `false` | ❌        | Overwrites an existing tag if already present                 |
+| Input            | Type    | Default | Required | Description                                                          |
+| ---------------- | ------- | ------- | -------- | -------------------------------------------------------------------- |
+| `tag`            | string  | —       | ✅        | The tag to create, e.g. `v1.2.0`, `v6.12-r0`, `v1.0.0-beta.1`        |
+| `dry_run`        | boolean | `true`  | ❌        | When true, simulates the release without creating it                 |
+| `force`          | boolean | `false` | ❌        | Overwrites an existing tag if already present                        |
+| `generate_notes` | boolean | `true`  | ❌        | Uses GitHub's generated release notes; dry-run previews them in the job summary |
 
 ---
 
-## Secrets
+## Permissions and Secrets
 
-| Secret         | Required | Description                                                          |
-| -------------- | -------- | -------------------------------------------------------------------- |
-| `GITHUB_TOKEN` | ✅        | Default GitHub Actions token, used for tag push and release creation |
+The calling workflow must grant `contents: write`, used to push the tag and create the release.
 
-> This token is automatically available in all repositories — no manual configuration is required.
+No secrets need to be passed: the workflow uses the caller's `github.token`.
 
 ---
 
@@ -79,7 +85,8 @@ Then trigger it manually from the **Actions** tab in your repo.
 * ✅ Validates tag format before release (supports semver, release suffix, pre-release)
 * ✅ Dry-run support (no actual tag or release created)
 * ✅ Force overwrite option for existing tags
-* ✅ Generates both `.tar.gz` and `.zip` archives
+* ✅ Generates both `.tar.gz` and `.zip` archives, without `.github`, `.git`, `.gitignore`, `.gitattributes` and `.gitmodules` (`.gitkeep` is kept)
+* ✅ Generated release notes, with a preview in dry-run
 * ✅ Compatible with repositories using submodules
 * ✅ Fully pinned dependencies for stability
 
