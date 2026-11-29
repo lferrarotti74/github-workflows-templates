@@ -37,6 +37,11 @@ on:
         required: false
         type: boolean
         default: false
+      ignore_base:
+        description: "Exclude base image CVEs. Set to false if Scout cannot identify the base image (e.g. private or non-official base)"
+        required: false
+        type: boolean
+        default: true
       organization:
         description: "Docker Scout organization (empty uses the org tied to the Docker Hub login)"
         required: false
@@ -195,7 +200,7 @@ jobs:
           command: cves,recommendations,compare
           image: ${{ env.IMAGE_REF }}
           to: ${{ env.REGISTRY }}/${{ env.IMAGE_LC }}:${{ env.COMPARE_TAG }}
-          ignore-base: true
+          ignore-base: ${{ inputs.ignore_base }}
           ignore-unchanged: true
           only-severities: critical,high,medium
           only-fixed: true
@@ -210,7 +215,7 @@ jobs:
         with:
           command: cves,recommendations
           image: ${{ env.IMAGE_REF }}
-          ignore-base: true
+          ignore-base: ${{ inputs.ignore_base }}
           ignore-unchanged: true
           only-severities: critical,high,medium
           only-fixed: true

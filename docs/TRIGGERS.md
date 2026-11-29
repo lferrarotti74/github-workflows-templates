@@ -15,6 +15,7 @@ This document outlines recommended GitHub Actions triggers and minimal permissio
 - Notes:
   - Pass `image_name` (Docker Hub repo, e.g., `lferrarotti74/speedtest-ookla`) and a valid `compare_tag` (e.g., `latest`).
   - If your Dockerfile is in a subfolder, set `dockerfile` (default `Dockerfile`) and, if needed, `build_context` (default `.`). Both are relative to the repository root; `dockerfile` is not resolved against `build_context`. A non-default `dockerfile` that does not exist fails the job. With the default value and no root `Dockerfile`, the remote `<image_name>:<compare_tag>` is analyzed instead.
+  - Base image CVEs are excluded by default. With a private or non-official base image Scout can fail with `could not filter by base image CVEs: no base image could be identified`; set `ignore_base: false` (default `true`) in that case. Base image CVEs are then included in the results.
   - If using an `.env` file, set `env_file_path` (e.g., `env/.env`) and `version_var_name` (e.g., `SPEEDTEST_VERSION`). The reusable workflow maps that to `ARG VERSION` in your Dockerfile.
 
 Caller skeleton:
