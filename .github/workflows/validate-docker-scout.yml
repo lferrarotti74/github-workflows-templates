@@ -13,6 +13,16 @@ on:
         required: false
         type: string
         default: 'latest'
+      dockerfile:
+        description: 'Dockerfile path from the repo root (a missing non-default path must fail)'
+        required: false
+        type: string
+        default: 'Dockerfile'
+      build_context:
+        description: 'Docker build context directory'
+        required: false
+        type: string
+        default: '.'
       env_file_path:
         description: 'Path to .env file (optional)'
         required: false
@@ -56,10 +66,12 @@ jobs:
   validate:
     needs: [precheck]
     if: needs.precheck.outputs.should_run == 'true'
-    uses: lferrarotti74/github-workflows-templates/.github/workflows/docker-scout.yml@main
+    uses: ./.github/workflows/docker-scout.yml
     with:
       image_name: ${{ inputs.image_name }}
       compare_tag: ${{ inputs.compare_tag }}
+      dockerfile: ${{ inputs.dockerfile }}
+      build_context: ${{ inputs.build_context }}
       env_file_path: ${{ inputs.env_file_path }}
       version_var_name: ${{ inputs.version_var_name }}
       enable_policy_evaluation: true
@@ -74,7 +86,7 @@ jobs:
   validate_policy_gate:
     needs: [precheck]
     if: needs.precheck.outputs.should_run == 'true' && inputs.run_policy_gate_test
-    uses: lferrarotti74/github-workflows-templates/.github/workflows/docker-scout.yml@main
+    uses: ./.github/workflows/docker-scout.yml
     with:
       image_name: library/busybox
       compare_tag: '1.28'
@@ -90,7 +102,7 @@ jobs:
   validate_policy_only:
     needs: [precheck]
     if: needs.precheck.outputs.should_run == 'true' && inputs.run_policy_gate_test
-    uses: lferrarotti74/github-workflows-templates/.github/workflows/docker-scout.yml@main
+    uses: ./.github/workflows/docker-scout.yml
     with:
       image_name: lferrarotti74/speedtest-ookla
       compare_tag: latest
@@ -104,7 +116,7 @@ jobs:
   validate_policy_only_control:
     needs: [precheck]
     if: needs.precheck.outputs.should_run == 'true' && inputs.run_policy_gate_test
-    uses: lferrarotti74/github-workflows-templates/.github/workflows/docker-scout.yml@main
+    uses: ./.github/workflows/docker-scout.yml
     with:
       image_name: lferrarotti74/speedtest-ookla
       compare_tag: latest
@@ -119,7 +131,7 @@ jobs:
   validate_policy_only_typo:
     needs: [precheck]
     if: needs.precheck.outputs.should_run == 'true' && inputs.run_policy_gate_test
-    uses: lferrarotti74/github-workflows-templates/.github/workflows/docker-scout.yml@main
+    uses: ./.github/workflows/docker-scout.yml
     with:
       image_name: lferrarotti74/speedtest-ookla
       compare_tag: latest

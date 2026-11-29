@@ -12,6 +12,16 @@ on:
         required: false
         type: string
         default: "latest"
+      dockerfile:
+        description: "Path to the Dockerfile, relative to the repository root (not to build_context). A non-default path that does not exist fails the job"
+        required: false
+        type: string
+        default: "Dockerfile"
+      build_context:
+        description: "Docker build context directory, relative to the repository root"
+        required: false
+        type: string
+        default: "."
       env_file_path:
         description: "Path to .env file (optional, e.g., .env, env/.env)"
         required: false
@@ -134,9 +144,14 @@ jobs:
 
       - name: Check Dockerfile presence
         id: check-dockerfile
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
         run: |
-          if [ -f "Dockerfile" ]; then
+          if [ -f "$DOCKERFILE" ]; then
             echo "has_dockerfile=true" >> $GITHUB_OUTPUT
+          elif [ "$DOCKERFILE" != "Dockerfile" ]; then
+            echo "::error::Dockerfile '$DOCKERFILE' not found (the path is relative to the repository root)"
+            exit 1
           else
             echo "has_dockerfile=false" >> $GITHUB_OUTPUT
           fi
@@ -146,7 +161,8 @@ jobs:
         if: steps.check-dockerfile.outputs.has_dockerfile == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: ${{ inputs.build_context }}
+          file: ${{ inputs.dockerfile }}
           build-args: |
             ${{ env.BUILD_VERSION && format('VERSION={0}', env.BUILD_VERSION) || '' }}
           push: false
@@ -202,7 +218,7 @@ jobs:
           exit-code: ${{ inputs.fail_on_vulnerabilities }}
 
       - name: Ensure Docker Scout CLI
-        if: ${{ !cancelled() && inputs.enable_policy_evaluation == true && steps.build-and-push.outcome != 'failure' }}
+        if: ${{ !cancelled() && inputs.enable_policy_evaluation == true && steps.set-image-ref.outcome == 'success' }}
         env:
           SCOUT_VERSION: 1.24.0
         run: |
@@ -221,7 +237,7 @@ jobs:
           docker scout version
 
       - name: Docker Scout (policy evaluation)
-        if: ${{ !cancelled() && inputs.enable_policy_evaluation == true && steps.build-and-push.outcome != 'failure' }}
+        if: ${{ !cancelled() && inputs.enable_policy_evaluation == true && steps.set-image-ref.outcome == 'success' }}
         env:
           SCOUT_ORG: ${{ inputs.organization }}
           POLICY_CONFIG_PATH: ${{ inputs.policy_config_path }}
