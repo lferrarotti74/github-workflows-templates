@@ -17,15 +17,20 @@ on:
         required: false
         type: boolean
         default: false
+      generate_notes:
+        description: 'Generate release notes automatically (default true)'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
-  packages: write
 
 jobs:
   validate:
-    uses: lferrarotti74/github-workflows-templates/.github/workflows/create-release.yml@main
+    uses: ./.github/workflows/create-release.yml
     with:
       tag: ${{ inputs.tag }}
       dry_run: ${{ inputs.dry_run }}
       force: ${{ inputs.force }}
+      generate_notes: ${{ inputs.generate_notes }}
