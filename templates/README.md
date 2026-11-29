@@ -43,6 +43,7 @@ jobs:
       compare_tag: latest
       dockerfile: docker/Dockerfile     # optional; default: Dockerfile
       build_context: docker             # optional; default: .
+      ignore_base: false                # optional; default: true (see Notes)
       env_file_path: env/.env           # optional; use if your .env isn’t at repo root
       version_var_name: SPEEDTEST_VERSION  # optional; match your .env key name
     secrets:
@@ -53,6 +54,7 @@ jobs:
 Notes:
 - Ensure `lferrarotti74/speedtest-ookla:<compare_tag>` exists (e.g., `latest`), or use a tag you publish (like `main` or release tags).
 - If your Dockerfile is in a subfolder, set `dockerfile` (default `Dockerfile`) and, if needed, `build_context` (default `.`). Both are relative to the repository root; `dockerfile` is not resolved against `build_context`. A non-default `dockerfile` that does not exist fails the job. With the default value and no root `Dockerfile`, the remote `<image_name>:<compare_tag>` is analyzed instead.
+- Base image CVEs are excluded by default. With a private or non-official base image Scout can fail with `could not filter by base image CVEs: no base image could be identified`; set `ignore_base: false` (default `true`) in that case. Base image CVEs are then included in the results.
 - The workflow only passes `VERSION` as a build arg when a value is found in `.env` via `version_var_name`. If your Dockerfile requires `ARG VERSION` with no default, ensure `.env` provides it or add a default in the Dockerfile.
 - Pin `uses:` to a commit SHA for production pipelines to ensure deterministic and compliant runs. Version tags (e.g., `@vX.Y.Z`) may be acceptable for non‑production/testing, but avoid floating refs like `@main`.
 
