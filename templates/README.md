@@ -43,6 +43,8 @@ jobs:
       compare_tag: latest
       dockerfile: docker/Dockerfile     # optional; default: Dockerfile
       build_context: docker             # optional; default: .
+      build_args: APT_REFRESH=${{ github.run_id }}  # optional; extra build args, one KEY=VALUE per line
+      pull: true                        # optional; default: false (always pull newer base images)
       ignore_base: false                # optional; default: true (see Notes)
       recommendations: false            # optional; default: true (see Notes)
       env_file_path: env/.env           # optional; use if your .env isn’t at repo root
@@ -55,6 +57,7 @@ jobs:
 Notes:
 - Ensure `lferrarotti74/speedtest-ookla:<compare_tag>` exists (e.g., `latest`), or use a tag you publish (like `main` or release tags).
 - If your Dockerfile is in a subfolder, set `dockerfile` (default `Dockerfile`) and, if needed, `build_context` (default `.`). Both are relative to the repository root; `dockerfile` is not resolved against `build_context`. A non-default `dockerfile` that does not exist fails the job. With the default value and no root `Dockerfile`, the remote `<image_name>:<compare_tag>` is analyzed instead.
+- `build_args` (default empty) adds extra build arguments, one `KEY=VALUE` per line, after `VERSION`; use it e.g. to bust cached layers with `APT_REFRESH=${{ github.run_id }}`. `pull` (default `false`) makes the build always try to pull newer base images. With both left at their defaults the build is unchanged.
 - Base image CVEs are excluded by default. With a private or non-official base image Scout can fail with `could not filter by base image CVEs: no base image could be identified`; set `ignore_base: false` (default `true`) in that case. Base image CVEs are then included in the results.
 - Base image recommendations run by default. If they fail with `image has no base image`, set `recommendations: false` (default `true`): the job then runs `cves,compare` on pull requests that build an image, and `cves` otherwise. Such callers usually need `ignore_base: false` too.
 - The workflow only passes `VERSION` as a build arg when a value is found in `.env` via `version_var_name`. If your Dockerfile requires `ARG VERSION` with no default, ensure `.env` provides it or add a default in the Dockerfile.

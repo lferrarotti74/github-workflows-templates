@@ -22,6 +22,16 @@ on:
         required: false
         type: string
         default: "."
+      build_args:
+        description: "Extra build arguments, one KEY=VALUE per line (e.g. a cache-busting value)"
+        required: false
+        type: string
+        default: ""
+      pull:
+        description: "Always attempt to pull newer base images before building"
+        required: false
+        type: boolean
+        default: false
       env_file_path:
         description: "Path to .env file (optional, e.g., .env, env/.env)"
         required: false
@@ -173,8 +183,10 @@ jobs:
         with:
           context: ${{ inputs.build_context }}
           file: ${{ inputs.dockerfile }}
+          pull: ${{ inputs.pull }}
           build-args: |
             ${{ env.BUILD_VERSION && format('VERSION={0}', env.BUILD_VERSION) || '' }}
+            ${{ inputs.build_args }}
           push: false
           load: true
           tags: ${{ steps.meta.outputs.tags }}
