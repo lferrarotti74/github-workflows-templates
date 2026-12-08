@@ -91,16 +91,17 @@ The `build-extended.yml` reusable workflow integrates multiple security tools an
 
 - Syft (SBOM)
   - Generates an SBOM of the image.
-  - Artifact: `sbom.json`.
+  - Artifacts: `sbom.json` (Syft format), `sbom.cdx.json` (CycloneDX, read by OSV Scanner).
 
 - Grype (vulnerability scanning using SBOM/data)
-  - Runs in `json` format.
-  - Artifact: `grype-report.json`.
+  - Runs once, writing `json` and `sarif`.
+  - Artifacts: `grype-report.json`, `grype-report.sarif` (uploaded to Code Scanning, category `grype-container-scan`).
   - Summary metrics: counts by severity (Critical, High, Medium, Low).
 
 - OSV Scanner
-  - Scans the built image for vulnerabilities using OSV database.
-  - Artifact: `osv-report.json`.
+  - Scans the CycloneDX SBOM of the built image against the OSV database (pinned version and checksum).
+  - Artifacts: `osv-report.json`, `osv-report.sarif` (uploaded to Code Scanning, category `osv-sbom-scan`).
+  - Exit code 0 or 1 (findings) passes; any other code fails the step.
   - Summary metric: total OSV vulnerabilities across results.
 
 ### Build Summary Integration

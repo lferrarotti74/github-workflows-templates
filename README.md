@@ -130,14 +130,16 @@ The `build-extended.yml` workflow includes an optional security-scan job that ru
 - Scanners
   - Trivy: image CVE scan in table (`trivy-report.txt`) and SARIF (`trivy-report.sarif` uploaded to Code Scanning)
   - Trivy Secrets: secret scan (`trivy-secrets.txt` + JSON `trivy-secrets.json`)
-  - Syft: SBOM generation (`sbom.json`)
-  - Grype: image CVE scan (`grype-report.json`)
-  - OSV: image vulnerability scan (`osv-report.json`)
+  - Syft: SBOM generation (`sbom.json`, and `sbom.cdx.json` in CycloneDX format)
+  - Grype: image CVE scan (`grype-report.json`, and `grype-report.sarif` uploaded to Code Scanning)
+  - OSV: scan of the SBOM (`osv-report.json`, and `osv-report.sarif` uploaded to Code Scanning)
+  - A scanner that does not run fails the job; findings alone do not.
 
 - Artifacts (`security-reports`)
   - `trivy-report.txt`, `trivy-report.sarif`, `trivy-report.json`
   - `trivy-secrets.txt`, `trivy-secrets.json`
-  - `sbom.json`, `grype-report.json`, `osv-report.json`
+  - `sbom.json`, `sbom.cdx.json`
+  - `grype-report.json`, `grype-report.sarif`, `osv-report.json`, `osv-report.sarif`
 
 - Build Summary Metrics
   - Trivy CVEs: `critical`, `high`, `medium`, `low`

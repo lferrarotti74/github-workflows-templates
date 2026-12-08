@@ -340,9 +340,8 @@ jobs:
           sh /tmp/grype-install.sh -b /usr/local/bin
           grype version || true
 
-      - name: Run Grype vulnerability scan (JSON)
-        run: |
-          grype ${REGISTRY_IMAGE}:latest -o json > grype-report.json || true
+      - name: Run Grype vulnerability scan (JSON + SARIF)
+        run: grype ${REGISTRY_IMAGE}:latest -o json=grype-report.json -o sarif=grype-report.sarif
 
       - name: Install Syft (SBOM generator)
         env:
@@ -359,25 +358,39 @@ jobs:
           echo "$PWD/bin" >> $GITHUB_PATH
 
       - name: Generate SBOM
-        run: syft ${REGISTRY_IMAGE}:latest -o json > sbom.json || echo '{"artifacts":[]}' > sbom.json
+        run: syft ${REGISTRY_IMAGE}:latest -o json=sbom.json -o cyclonedx-json=sbom.cdx.json
 
       - name: Setup OSV Scanner
+        env:
+          OSV_VERSION: v2.7.1
+          OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
         run: |
-          set -e
-          OSV_VERSION=v1.7.3
-          curl --proto "=https" --tlsv1.2 -sSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64
+          set -euo pipefail
+          curl --proto "=https" --tlsv1.2 -sSfL -o osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "$OSV_SHA256  osv-scanner" | sha256sum --check --status || {
+            echo "OSV-Scanner hash verification failed"
+            exit 1
+          }
           chmod +x osv-scanner
-          ./osv-scanner --version || true
+          ./osv-scanner --version
 
-      - name: Run OSV Scanner on Container Image (JSON)
+      - name: Run OSV Scanner on the SBOM (JSON + SARIF)
         run: |
-          ./osv-scanner --image ${REGISTRY_IMAGE}:latest --format=json --output=osv-report.json || true
-          # Ensure the report file exists even if the scan fails or outputs elsewhere
-          if [ ! -f "osv-report.json" ]; then
-            echo '{"results":[]}' > osv-report.json
-          fi
+          # Exit code 0: nothing found, 1: vulnerabilities found. Anything else means the scan did
+          # not work: fail the step instead of reporting zero findings.
+          for format in json sarif; do
+            rc=0
+            ./osv-scanner scan source -L sbom.cdx.json --format "$format" --output-file "osv-report.$format" || rc=$?
+            if [ "$rc" -gt 1 ]; then
+              echo "::error::OSV-Scanner failed with exit code $rc"
+              rm -f osv-report.json osv-report.sarif
+              exit 1
+            fi
+          done
 
       - name: Upload artifacts
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-reports
@@ -388,31 +401,40 @@ jobs:
             trivy-secrets.txt
             trivy-secrets.json
             grype-report.json
+            grype-report.sarif
             sbom.json
+            sbom.cdx.json
             osv-report.json
+            osv-report.sarif
           retention-days: 30
 
       - name: Parse security metrics
         id: parse-metrics
+        if: ${{ !cancelled() }}
         run: |
           set -e
+          # A missing report means that scan failed: say so rather than count it as zero
+          count() {
+            if [ -s "$2" ]; then jq "$1" "$2"; else echo "scan failed"; fi
+          }
+
           # Trivy vulnerability counts by severity
-          TRIVY_CRIT=$(jq '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="CRITICAL")] | length' trivy-report.json 2>/dev/null || echo 0)
-          TRIVY_HIGH=$(jq '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="HIGH")] | length' trivy-report.json 2>/dev/null || echo 0)
-          TRIVY_MED=$(jq '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="MEDIUM")] | length' trivy-report.json 2>/dev/null || echo 0)
-          TRIVY_LOW=$(jq '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="LOW")] | length' trivy-report.json 2>/dev/null || echo 0)
+          TRIVY_CRIT=$(count '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="CRITICAL")] | length' trivy-report.json)
+          TRIVY_HIGH=$(count '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="HIGH")] | length' trivy-report.json)
+          TRIVY_MED=$(count '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="MEDIUM")] | length' trivy-report.json)
+          TRIVY_LOW=$(count '[.Results[]? | .Vulnerabilities[]? | select(.Severity=="LOW")] | length' trivy-report.json)
 
           # Trivy secret findings
-          SECRETS_COUNT=$(jq '[(.Results[]? | (.Secrets // []) | length), (.Results[]? | (.Findings // []) | length)] | add // 0' trivy-secrets.json 2>/dev/null || echo 0)
+          SECRETS_COUNT=$(count '[(.Results[]? | (.Secrets // []) | length), (.Results[]? | (.Findings // []) | length)] | add // 0' trivy-secrets.json)
 
           # Grype vulnerability counts by severity
-          GRYPE_CRIT=$(jq '[.matches[]? | select(.vulnerability.severity=="Critical")] | length' grype-report.json 2>/dev/null || echo 0)
-          GRYPE_HIGH=$(jq '[.matches[]? | select(.vulnerability.severity=="High")] | length' grype-report.json 2>/dev/null || echo 0)
-          GRYPE_MED=$(jq '[.matches[]? | select(.vulnerability.severity=="Medium")] | length' grype-report.json 2>/dev/null || echo 0)
-          GRYPE_LOW=$(jq '[.matches[]? | select(.vulnerability.severity=="Low")] | length' grype-report.json 2>/dev/null || echo 0)
+          GRYPE_CRIT=$(count '[.matches[]? | select(.vulnerability.severity=="Critical")] | length' grype-report.json)
+          GRYPE_HIGH=$(count '[.matches[]? | select(.vulnerability.severity=="High")] | length' grype-report.json)
+          GRYPE_MED=$(count '[.matches[]? | select(.vulnerability.severity=="Medium")] | length' grype-report.json)
+          GRYPE_LOW=$(count '[.matches[]? | select(.vulnerability.severity=="Low")] | length' grype-report.json)
 
           # OSV findings count
-          OSV_FINDINGS=$(jq '[.results[]? | (.vulnerabilities // []) | length] | add // 0' osv-report.json 2>/dev/null || echo 0)
+          OSV_FINDINGS=$(count '[.results[]?.packages[]?.vulnerabilities[]?] | length' osv-report.json)
 
           echo "trivy_critical=$TRIVY_CRIT" >> $GITHUB_OUTPUT
           echo "trivy_high=$TRIVY_HIGH" >> $GITHUB_OUTPUT
@@ -425,11 +447,26 @@ jobs:
           echo "grype_low=$GRYPE_LOW" >> $GITHUB_OUTPUT
           echo "osv_findings=$OSV_FINDINGS" >> $GITHUB_OUTPUT
 
-      - name: Upload SARIF to GitHub Security
+      - name: Upload Trivy SARIF to GitHub Security
+        if: ${{ !cancelled() && hashFiles('trivy-report.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-report.sarif
           category: trivy-container-scan
+
+      - name: Upload Grype SARIF to GitHub Security
+        if: ${{ !cancelled() && hashFiles('grype-report.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: grype-report.sarif
+          category: grype-container-scan
+
+      - name: Upload OSV SARIF to GitHub Security
+        if: ${{ !cancelled() && hashFiles('osv-report.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: osv-report.sarif
+          category: osv-sbom-scan
 
   build-summary:
     name: Build Summary
@@ -524,13 +561,16 @@ jobs:
             fi
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ "$SCAN_STATUS" = "success" ]; then
+          if [ "$SCAN_STATUS" = "success" ] || [ "$SCAN_STATUS" = "failure" ]; then
+            if [ "$SCAN_STATUS" = "failure" ]; then
+              echo "**Warning:** the security scan failed, so these results are incomplete." >> $GITHUB_STEP_SUMMARY
+            fi
             echo "### Security Reports" >> $GITHUB_STEP_SUMMARY
             echo "- Trivy: \`trivy-report.txt\`, \`trivy-report.sarif\` (SARIF uploaded to Code scanning)" >> $GITHUB_STEP_SUMMARY
             echo "- Trivy Secrets: \`trivy-secrets.txt\`" >> $GITHUB_STEP_SUMMARY
-            echo "- SBOM (Syft): \`sbom.json\`" >> $GITHUB_STEP_SUMMARY
-            echo "- Grype: \`grype-report.json\`" >> $GITHUB_STEP_SUMMARY
-            echo "- OSV: \`osv-report.json\`" >> $GITHUB_STEP_SUMMARY
+            echo "- SBOM (Syft): \`sbom.json\`, \`sbom.cdx.json\`" >> $GITHUB_STEP_SUMMARY
+            echo "- Grype: \`grype-report.json\`, \`grype-report.sarif\` (SARIF uploaded to Code scanning)" >> $GITHUB_STEP_SUMMARY
+            echo "- OSV: \`osv-report.json\`, \`osv-report.sarif\` (SARIF uploaded to Code scanning)" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### Security Findings" >> $GITHUB_STEP_SUMMARY
             echo "- Trivy CVEs: critical=$TRIVY_CRIT, high=$TRIVY_HIGH, medium=$TRIVY_MED, low=$TRIVY_LOW" >> $GITHUB_STEP_SUMMARY
