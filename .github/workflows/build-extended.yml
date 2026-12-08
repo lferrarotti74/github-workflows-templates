@@ -415,7 +415,8 @@ jobs:
           set -e
           # A missing report means that scan failed: say so rather than count it as zero
           count() {
-            if [ -s "$2" ]; then jq "$1" "$2"; else echo "scan failed"; fi
+            local filter="$1" report="$2"
+            if [ -s "$report" ]; then jq "$filter" "$report"; else echo "scan failed"; fi
           }
 
           # Trivy vulnerability counts by severity
