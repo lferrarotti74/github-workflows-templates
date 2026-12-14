@@ -450,21 +450,21 @@ jobs:
 
       - name: Upload Trivy SARIF to GitHub Security
         if: ${{ !cancelled() && hashFiles('trivy-report.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy-report.sarif
           category: trivy-container-scan
 
       - name: Upload Grype SARIF to GitHub Security
         if: ${{ !cancelled() && hashFiles('grype-report.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: grype-report.sarif
           category: grype-container-scan
 
       - name: Upload OSV SARIF to GitHub Security
         if: ${{ !cancelled() && hashFiles('osv-report.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: osv-report.sarif
           category: osv-sbom-scan
