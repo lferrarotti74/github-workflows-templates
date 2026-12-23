@@ -1,0 +1,35 @@
+{
+  "versions": [
+    {"digest": "idx-latest", "tags": ["latest", "ubuntu-update-2026-01-04"]},
+    {"digest": "idx-release", "tags": ["v2026.01.01"]},
+    {"digest": "idx-new", "tags": ["ubuntu-update-2026-01-03"]},
+    {"digest": "idx-old", "tags": ["ubuntu-update-2026-01-02"]},
+    {"digest": "idx-oldest", "tags": ["ubuntu-update-2026-01-01"]},
+    {"digest": "amd-shared-with-release", "tags": []},
+    {"digest": "arm-shared-between-old", "tags": []},
+    {"digest": "amd-new", "tags": []},
+    {"digest": "amd-old", "tags": []},
+    {"digest": "att-old", "tags": []},
+    {"digest": "amd-oldest", "tags": []},
+    {"digest": "att-oldest", "tags": []},
+    {"digest": "amd-latest", "tags": []},
+    {"digest": "amd-release", "tags": []},
+    {"digest": "unrelated-orphan", "tags": []}
+  ],
+  "manifests": {
+    "idx-latest": {"manifests": [{"digest": "amd-latest"}]},
+    "idx-release": {"manifests": [{"digest": "amd-release"}, {"digest": "amd-shared-with-release"}]},
+    "idx-new": {"manifests": [{"digest": "amd-new"}]},
+    "idx-old": {"manifests": [
+      {"digest": "amd-old"},
+      {"digest": "arm-shared-between-old"},
+      {"digest": "att-old", "annotations": {"vnd.docker.reference.digest": "amd-old"}}
+    ]},
+    "idx-oldest": {"manifests": [
+      {"digest": "amd-oldest"},
+      {"digest": "arm-shared-between-old"},
+      {"digest": "amd-shared-with-release"},
+      {"digest": "att-oldest", "annotations": {"vnd.docker.reference.digest": "amd-oldest"}}
+    ]}
+  }
+}

@@ -68,6 +68,7 @@ uses: <owner>/<repo>/.github/workflows/<workflow>@<commit-sha>
 | **create-release.yml** | Automated tag validation and GitHub Release creation with optional dry-run and assets packaging. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/create-release.yml@<commit-sha>` |
 | **dependabot-reviewer.yml** | Dependabot PR reviewer/manager: auto-labels, enforces policies, and streamlines update workflows. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/dependabot-reviewer.yml@<commit-sha>` |
 | **dockerhub-description.yml** | Publishes a Markdown file (default `DOCKERHUB.md`) as the Docker Hub repository overview, only from the publish branch. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/dockerhub-description.yml@<commit-sha>` |
+| **cleanup-registry-tags.yml** | Removes old dated image tags from Docker Hub and GHCR; dry run by default, never deletes `latest`, `buildcache` or `v*`. | `uses: lferrarotti74/github-workflows-templates/.github/workflows/cleanup-registry-tags.yml@<commit-sha>` |
 
 ---
 

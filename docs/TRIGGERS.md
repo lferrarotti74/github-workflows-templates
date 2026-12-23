@@ -184,6 +184,67 @@ jobs:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 ```
 
+## Cleanup Registry Tags
+
+**Treat every deletion as permanent.** Run with `dry_run: true` first and read the job summary.
+
+- Recommended triggers:
+  - `schedule` (weekly).
+  - `workflow_dispatch` with a `dry_run` input.
+- Minimal permissions:
+  - `contents: read`
+  - `packages: write` (the reusable workflow requests it, so the caller must grant it even for Docker Hub only or dry runs)
+- Best practice:
+  - Set `concurrency` in the caller, so two cleanups never run together.
+  - Schedule it away from your image builds. If tags change while the run is planning, it stops without deleting.
+- What is deleted:
+  - Only tags that fully match `tag_pattern` and carry a valid `YYYY-MM-DD` date, beyond the newest `keep` by that date. Never `latest`, `buildcache` or `v*`.
+  - GHCR deletes package versions, not tags: a version goes only if all its tags are selected and nothing that survives references it. Its untagged platform and attestation manifests go with it unless something that survives references them.
+  - Untagged manifests not reached from a removed tag are left alone.
+- Failure behavior:
+  - An incomplete listing, an unreadable manifest, or an empty or unanchored pattern stops the run before anything is deleted, for all registries and images.
+  - A failure during deletion does not undo earlier deletions; the run fails and lists what was not deleted.
+- Notes:
+  - GHCR: the calling repository needs the **Admin** role on the package (Package settings → Manage Actions access). A repository that published the package normally has it.
+  - GitHub refuses to delete a public package version with more than 5,000 downloads.
+  - A first run with thousands of GHCR versions can pause up to an hour or more for GitHub's rate limits. If a run stops halfway, some untagged manifests can be left behind.
+  - Docker Hub tags are deleted through `DELETE /v2/repositories/<owner>/<name>/tags/<tag>/`, which Docker's `hub-tool` uses but the current API reference does not document. A dry run does not prove that your token may delete.
+  - Needs GitHub.com: the workflow loads its script with `job.workflow_sha`, which GitHub Enterprise Server does not provide.
+
+Caller skeleton:
+
+```yaml
+on:
+  schedule:
+    - cron: '17 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: cleanup-registry-tags
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    uses: lferrarotti74/github-workflows-templates/.github/workflows/cleanup-registry-tags.yml@<commit-sha>
+    with:
+      images: lferrarotti74/speedtest-ookla
+      tag_pattern: '^ubuntu-update-\d{4}-\d{2}-\d{2}$'
+      # manual runs follow the checkbox; scheduled runs stay dry until the
+      # repository variable REGISTRY_CLEANUP_ENABLED is 'true'
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || github.event_name == 'schedule' && vars.REGISTRY_CLEANUP_ENABLED != 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+```
+
 ---
 
 ## Finding the Commit SHA
