@@ -32,6 +32,13 @@ jobs:
         with:
           fetch-depth: 0  # Required for proper blame/coverage tracking
 
+      - name: Run tests with coverage
+        run: |
+          python3 -m venv "$RUNNER_TEMP/coverage"
+          "$RUNNER_TEMP/coverage/bin/pip" install --only-binary=:all: --require-hashes -r tests/requirements-coverage.txt
+          "$RUNNER_TEMP/coverage/bin/coverage" run -m unittest discover -s tests
+          "$RUNNER_TEMP/coverage/bin/coverage" xml -o coverage.xml
+
       - name: Cache SonarQube packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
