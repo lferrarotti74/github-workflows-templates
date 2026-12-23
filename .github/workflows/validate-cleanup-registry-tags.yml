@@ -1,0 +1,28 @@
+name: "Validate: Cleanup Registry Tags"
+
+# Runs the unit tests for the selection and deletion logic. No registry is
+# contacted and no credentials are used.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/cleanup_registry_tags.py"
+      - "tests/**"
+      - ".github/workflows/cleanup-registry-tags.yml"
+      - ".github/workflows/validate-cleanup-registry-tags.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Run tests
+        run: python3 -m unittest discover -s tests -v

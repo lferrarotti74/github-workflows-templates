@@ -1,0 +1,74 @@
+name: Cleanup Registry Tags (Reusable)
+
+# Removes old dated image tags from Docker Hub and GHCR. Deletion cannot be
+# undone, so dry_run defaults to true. latest, buildcache and v* tags are never
+# deleted. The logic is in scripts/cleanup_registry_tags.py.
+
+on:
+  workflow_call:
+    inputs:
+      images:
+        description: "Image names as owner/name, comma or newline separated (same name on each registry)"
+        required: true
+        type: string
+      tag_pattern:
+        description: "Regex anchored with ^ and $; only matching tags with a YYYY-MM-DD date can be deleted"
+        required: true
+        type: string
+      keep:
+        description: "Number of newest matching tags to keep (at least 1)"
+        required: false
+        type: number
+        default: 30
+      registries:
+        description: "Registries to clean: dockerhub, ghcr or both (comma separated)"
+        required: false
+        type: string
+        default: "dockerhub,ghcr"
+      dry_run:
+        description: "Only report what would be deleted"
+        required: false
+        type: boolean
+        default: true
+
+    secrets:
+      DOCKERHUB_USERNAME:
+        description: "Required to delete from Docker Hub"
+        required: false
+      DOCKERHUB_TOKEN:
+        description: "Personal access token with Read, Write, Delete permission"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: Remove old image tags
+    runs-on: ubuntu-latest
+    # A large first cleanup can wait out GitHub's hourly API rate limit
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout this workflow's scripts
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          # The same commit as this file, not the caller's repository
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Clean up tags
+        env:
+          IMAGES: ${{ inputs.images }}
+          TAG_PATTERN: ${{ inputs.tag_pattern }}
+          KEEP: ${{ inputs.keep }}
+          REGISTRIES: ${{ inputs.registries }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/cleanup_registry_tags.py

@@ -32,6 +32,18 @@ All reusable workflows accept inputs from caller workflows.
 
 Required secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (the publishing action asks for `read/write/delete` scope).
 
+### Cleanup Registry Tags (`cleanup-registry-tags.yml`)
+
+| Input Name    | Description                                                                       | Required | Default          |
+| ------------- | --------------------------------------------------------------------------------- | -------- | ---------------- |
+| `images`      | Image names as `owner/name`, comma or newline separated; same name on each registry. | Yes   | —                |
+| `tag_pattern` | Regex anchored with `^` and `$`. A tag also needs a `YYYY-MM-DD` date to be deleted. | Yes   | —                |
+| `keep`        | Newest matching tags to keep, per image and registry (at least 1).                | No       | `30`             |
+| `registries`  | `dockerhub`, `ghcr` or both.                                                      | No       | `dockerhub,ghcr` |
+| `dry_run`     | Only report what would be deleted.                                                | No       | `true`           |
+
+Secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, needed to delete from Docker Hub. The token is a personal access token with **Read, Write, Delete** permission; it applies to every repository of the account. GHCR uses the run's `GITHUB_TOKEN`.
+
 ## 2. Repository Secrets
 
 All secrets must be configured in **Settings → Secrets and Variables → Actions** of each repository using the workflow.
