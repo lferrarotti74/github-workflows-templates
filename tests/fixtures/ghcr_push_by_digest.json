@@ -1,0 +1,374 @@
+{
+ "versions": [
+  {
+   "digest": "leftover-amd-latest",
+   "tags": [],
+   "updated": "2026-01-04T03:00:00Z"
+  },
+  {
+   "digest": "amd-latest",
+   "tags": [],
+   "updated": "2026-01-04T03:00:00Z"
+  },
+  {
+   "digest": "amd-att-latest",
+   "tags": [],
+   "updated": "2026-01-04T03:00:00Z"
+  },
+  {
+   "digest": "leftover-arm-latest",
+   "tags": [],
+   "updated": "2026-01-04T03:00:00Z"
+  },
+  {
+   "digest": "arm-latest",
+   "tags": [],
+   "updated": "2026-01-04T03:00:00Z"
+  },
+  {
+   "digest": "arm-att-latest",
+   "tags": [],
+   "updated": "2026-01-04T03:00:00Z"
+  },
+  {
+   "digest": "tagged-latest",
+   "tags": [
+    "latest",
+    "ubuntu-update-2026-01-04"
+   ],
+   "updated": "2026-01-04T03:00:00Z"
+  },
+  {
+   "digest": "leftover-amd-new",
+   "tags": [],
+   "updated": "2026-01-03T03:00:00Z"
+  },
+  {
+   "digest": "amd-new",
+   "tags": [],
+   "updated": "2026-01-03T03:00:00Z"
+  },
+  {
+   "digest": "amd-att-new",
+   "tags": [],
+   "updated": "2026-01-03T03:00:00Z"
+  },
+  {
+   "digest": "leftover-arm-new",
+   "tags": [],
+   "updated": "2026-01-03T03:00:00Z"
+  },
+  {
+   "digest": "arm-new",
+   "tags": [],
+   "updated": "2026-01-03T03:00:00Z"
+  },
+  {
+   "digest": "arm-att-new",
+   "tags": [],
+   "updated": "2026-01-03T03:00:00Z"
+  },
+  {
+   "digest": "tagged-new",
+   "tags": [
+    "ubuntu-update-2026-01-03"
+   ],
+   "updated": "2026-01-03T03:00:00Z"
+  },
+  {
+   "digest": "leftover-amd-old",
+   "tags": [],
+   "updated": "2026-01-02T03:00:00Z"
+  },
+  {
+   "digest": "amd-old",
+   "tags": [],
+   "updated": "2026-01-02T03:00:00Z"
+  },
+  {
+   "digest": "amd-att-old",
+   "tags": [],
+   "updated": "2026-01-02T03:00:00Z"
+  },
+  {
+   "digest": "leftover-arm-old",
+   "tags": [],
+   "updated": "2026-01-02T03:00:00Z"
+  },
+  {
+   "digest": "arm-old",
+   "tags": [],
+   "updated": "2026-01-02T03:00:00Z"
+  },
+  {
+   "digest": "arm-att-old",
+   "tags": [],
+   "updated": "2026-01-02T03:00:00Z"
+  },
+  {
+   "digest": "tagged-old",
+   "tags": [
+    "ubuntu-update-2026-01-02"
+   ],
+   "updated": "2026-01-02T03:00:00Z"
+  },
+  {
+   "digest": "leftover-amd-gone",
+   "tags": [],
+   "updated": "2026-01-01T03:00:00Z"
+  },
+  {
+   "digest": "amd-gone",
+   "tags": [],
+   "updated": "2026-01-01T03:00:00Z"
+  },
+  {
+   "digest": "amd-att-gone",
+   "tags": [],
+   "updated": "2026-01-01T03:00:00Z"
+  },
+  {
+   "digest": "leftover-arm-gone",
+   "tags": [],
+   "updated": "2026-01-01T03:00:00Z"
+  },
+  {
+   "digest": "arm-gone",
+   "tags": [],
+   "updated": "2026-01-01T03:00:00Z"
+  },
+  {
+   "digest": "arm-att-gone",
+   "tags": [],
+   "updated": "2026-01-01T03:00:00Z"
+  },
+  {
+   "digest": "leftover-amd-pending",
+   "tags": [],
+   "updated": "2999-01-01T03:00:00Z"
+  },
+  {
+   "digest": "amd-pending",
+   "tags": [],
+   "updated": "2999-01-01T03:00:00Z"
+  },
+  {
+   "digest": "amd-att-pending",
+   "tags": [],
+   "updated": "2999-01-01T03:00:00Z"
+  },
+  {
+   "digest": "leftover-arm-pending",
+   "tags": [],
+   "updated": "2999-01-01T03:00:00Z"
+  },
+  {
+   "digest": "arm-pending",
+   "tags": [],
+   "updated": "2999-01-01T03:00:00Z"
+  },
+  {
+   "digest": "arm-att-pending",
+   "tags": [],
+   "updated": "2999-01-01T03:00:00Z"
+  }
+ ],
+ "manifests": {
+  "leftover-amd-latest": {
+   "manifests": [
+    {
+     "digest": "amd-latest"
+    },
+    {
+     "digest": "amd-att-latest",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-latest"
+     }
+    }
+   ]
+  },
+  "leftover-arm-latest": {
+   "manifests": [
+    {
+     "digest": "arm-latest"
+    },
+    {
+     "digest": "arm-att-latest",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-latest"
+     }
+    }
+   ]
+  },
+  "tagged-latest": {
+   "manifests": [
+    {
+     "digest": "amd-latest"
+    },
+    {
+     "digest": "amd-att-latest",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-latest"
+     }
+    },
+    {
+     "digest": "arm-latest"
+    },
+    {
+     "digest": "arm-att-latest",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-latest"
+     }
+    }
+   ]
+  },
+  "leftover-amd-new": {
+   "manifests": [
+    {
+     "digest": "amd-new"
+    },
+    {
+     "digest": "amd-att-new",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-new"
+     }
+    }
+   ]
+  },
+  "leftover-arm-new": {
+   "manifests": [
+    {
+     "digest": "arm-new"
+    },
+    {
+     "digest": "arm-att-new",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-new"
+     }
+    }
+   ]
+  },
+  "tagged-new": {
+   "manifests": [
+    {
+     "digest": "amd-new"
+    },
+    {
+     "digest": "amd-att-new",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-new"
+     }
+    },
+    {
+     "digest": "arm-new"
+    },
+    {
+     "digest": "arm-att-new",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-new"
+     }
+    }
+   ]
+  },
+  "leftover-amd-old": {
+   "manifests": [
+    {
+     "digest": "amd-old"
+    },
+    {
+     "digest": "amd-att-old",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-old"
+     }
+    }
+   ]
+  },
+  "leftover-arm-old": {
+   "manifests": [
+    {
+     "digest": "arm-old"
+    },
+    {
+     "digest": "arm-att-old",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-old"
+     }
+    }
+   ]
+  },
+  "tagged-old": {
+   "manifests": [
+    {
+     "digest": "amd-old"
+    },
+    {
+     "digest": "amd-att-old",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-old"
+     }
+    },
+    {
+     "digest": "arm-old"
+    },
+    {
+     "digest": "arm-att-old",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-old"
+     }
+    }
+   ]
+  },
+  "leftover-amd-gone": {
+   "manifests": [
+    {
+     "digest": "amd-gone"
+    },
+    {
+     "digest": "amd-att-gone",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-gone"
+     }
+    }
+   ]
+  },
+  "leftover-arm-gone": {
+   "manifests": [
+    {
+     "digest": "arm-gone"
+    },
+    {
+     "digest": "arm-att-gone",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-gone"
+     }
+    }
+   ]
+  },
+  "leftover-amd-pending": {
+   "manifests": [
+    {
+     "digest": "amd-pending"
+    },
+    {
+     "digest": "amd-att-pending",
+     "annotations": {
+      "vnd.docker.reference.digest": "amd-pending"
+     }
+    }
+   ]
+  },
+  "leftover-arm-pending": {
+   "manifests": [
+    {
+     "digest": "arm-pending"
+    },
+    {
+     "digest": "arm-att-pending",
+     "annotations": {
+      "vnd.docker.reference.digest": "arm-pending"
+     }
+    }
+   ]
+  }
+ }
+}

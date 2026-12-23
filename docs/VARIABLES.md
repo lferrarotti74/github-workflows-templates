@@ -39,6 +39,7 @@ Required secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (the publishing act
 | `images`      | Image names as `owner/name`, comma or newline separated; same name on each registry. | Yes   | —                |
 | `tag_pattern` | Regex anchored with `^` and `$`. A tag also needs a `YYYY-MM-DD` date to be deleted. | Yes   | —                |
 | `keep`        | Newest matching tags to keep, per image and registry (at least 1).                | No       | `30`             |
+| `untagged_min_age_days` | GHCR only: untagged versions newer than this are left alone (at least 1). | No | `7` |
 | `registries`  | `dockerhub`, `ghcr` or both.                                                      | No       | `dockerhub,ghcr` |
 | `dry_run`     | Only report what would be deleted.                                                | No       | `true`           |
 

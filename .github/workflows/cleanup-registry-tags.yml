@@ -20,6 +20,11 @@ on:
         required: false
         type: number
         default: 30
+      untagged_min_age_days:
+        description: "GHCR only: leave untagged versions newer than this many days alone (at least 1)"
+        required: false
+        type: number
+        default: 7
       registries:
         description: "Registries to clean: dockerhub, ghcr or both (comma separated)"
         required: false
@@ -47,7 +52,7 @@ jobs:
     name: Remove old image tags
     runs-on: ubuntu-latest
     # A large first cleanup can wait out GitHub's hourly API rate limit
-    timeout-minutes: 180
+    timeout-minutes: 350
     permissions:
       contents: read
       packages: write
@@ -67,6 +72,7 @@ jobs:
           TAG_PATTERN: ${{ inputs.tag_pattern }}
           KEEP: ${{ inputs.keep }}
           REGISTRIES: ${{ inputs.registries }}
+          UNTAGGED_DAYS: ${{ inputs.untagged_min_age_days }}
           DRY_RUN: ${{ inputs.dry_run }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
