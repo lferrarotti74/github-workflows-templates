@@ -15,6 +15,9 @@ import cleanup_registry_tags as cleanup  # noqa: E402
 
 PATTERN = r"^ubuntu-update-\d{4}-\d{2}-\d{2}$"
 FIXTURE = json.loads((ROOT / "tests/fixtures/ghcr_shared_digests.json").read_text())
+BY_DIGEST = json.loads((ROOT / "tests/fixtures/ghcr_push_by_digest.json").read_text())
+CUTOFF = cleanup.parse_time("2026-06-01T00:00:00Z")
+OLD = "2026-01-01T00:00:00Z"
 
 
 def day(n):
@@ -25,11 +28,12 @@ def select(tags, keep=1, pattern=PATTERN):
     return cleanup.select_tags(tags, cleanup.compile_pattern(pattern), keep)
 
 
-def fixture():
-    versions = {v["digest"]: {"id": i, "tags": v["tags"]}
-                for i, v in enumerate(FIXTURE["versions"])}
+def fixture(data=FIXTURE):
+    versions = {v["digest"]: {"id": i, "tags": v["tags"],
+                              "updated": cleanup.parse_time(v.get("updated", OLD))}
+                for i, v in enumerate(data["versions"])}
     edges = {}
-    for digest, manifest in FIXTURE["manifests"].items():
+    for digest, manifest in data["manifests"].items():
         for source, target in cleanup.manifest_edges(digest, manifest):
             edges.setdefault(source, set()).add(target)
     return versions, edges
@@ -70,24 +74,24 @@ class GhcrPlanTest(unittest.TestCase):
     def plan(self, keep):
         tags = [t for v in self.versions.values() for t in v["tags"]]
         _, delete = select(tags, keep=keep)
-        return cleanup.plan_ghcr(self.versions, self.edges, delete)
+        return cleanup.plan_ghcr(self.versions, self.edges, delete, CUTOFF)
 
     def test_shared_digests_and_children(self):
         items = self.plan(keep=2)  # keeps 01-04 and 01-03
         self.assertEqual(set(items), {
             "idx-old", "idx-oldest", "amd-old", "att-old", "amd-oldest",
-            "att-oldest", "arm-shared-between-old"})
+            "att-oldest", "arm-shared-between-old", "unrelated-orphan"})
 
     def test_version_shared_with_latest_is_never_deleted(self):
         items = self.plan(keep=1)
         self.assertNotIn("idx-latest", items)
         self.assertNotIn("amd-latest", items)
         self.assertNotIn("amd-shared-with-release", items)
-        self.assertNotIn("unrelated-orphan", items)
 
     def test_child_shared_with_a_kept_index_is_kept(self):
         items = self.plan(keep=3)  # also keeps 01-02, so only 01-01 goes
-        self.assertEqual(set(items), {"idx-oldest", "amd-oldest", "att-oldest"})
+        self.assertEqual(set(items), {"idx-oldest", "amd-oldest", "att-oldest",
+                                      "unrelated-orphan"})
 
     def test_parents_are_deleted_before_what_they_reference(self):
         items = self.plan(keep=2)
@@ -99,9 +103,44 @@ class GhcrPlanTest(unittest.TestCase):
         self.assertLess(items.index("amd-oldest"), items.index("idx-old"))
 
     def test_surviving_referrer_protects_its_subject(self):
-        self.versions["sig"] = {"id": 99, "tags": ["sha256-abc"]}
+        self.versions["sig"] = {"id": 99, "tags": ["sha256-abc"],
+                                "updated": cleanup.parse_time(OLD)}
         self.edges["sig"] = {"idx-oldest"}
         self.assertNotIn("idx-oldest", self.plan(keep=3))
+
+
+def built(n):
+    """Everything one push-by-digest build leaves behind, without its tag."""
+    return {f"{kind}-{n}" for kind in (
+        "leftover-amd", "leftover-arm", "amd", "amd-att", "arm", "arm-att")}
+
+
+class PushByDigestTest(unittest.TestCase):
+    def plan(self, keep):
+        versions, edges = fixture(BY_DIGEST)
+        tags = [t for v in versions.values() for t in v["tags"]]
+        _, delete = select(tags, keep=keep)
+        return cleanup.plan_ghcr(versions, edges, delete, CUTOFF), edges
+
+    def test_removes_tag_leftover_indexes_and_children(self):
+        items, _ = self.plan(keep=2)
+        self.assertEqual(set(items), {"tagged-old"} | built("old") | built("gone"))
+
+    def test_leftovers_from_an_earlier_run_go_even_with_no_tag_to_delete(self):
+        items, _ = self.plan(keep=9)
+        self.assertEqual(set(items), built("gone"))
+
+    def test_kept_and_recent_builds_are_untouched(self):
+        items, _ = self.plan(keep=1)
+        self.assertFalse(set(items) & (built("latest") | built("pending")))
+
+    def test_order_parents_first_and_tag_groups_together(self):
+        items, edges = self.plan(keep=2)
+        for source, targets in edges.items():
+            for target in targets:
+                if source in items and target in items:
+                    self.assertLess(items.index(source), items.index(target))
+        self.assertEqual(set(items[:7]), {"tagged-old"} | built("old"))
 
 
 class FakeRegistries:
@@ -137,7 +176,8 @@ class FakeRegistries:
         if "/versions?" in url:
             if self.faults.get("ghcr_list_error"):
                 return reply({}, 502)
-            items = [{"id": v["id"], "name": d, "metadata": {"container": {"tags": v["tags"]}}}
+            items = [{"id": v["id"], "name": d, "created_at": OLD, "updated_at": OLD,
+                      "metadata": {"container": {"tags": v["tags"]}}}
                      for d, v in self.versions.items()]
             if url.endswith("page=1"):
                 return reply(items[:5], extra={"link": '<x>; rel="next"'})
@@ -170,7 +210,7 @@ class RunTest(unittest.TestCase):
             code, output = run(fake, DRY_RUN=value)
             self.assertEqual((code, fake.deleted), (0, []))
             self.assertIn("Would delete (2)", output)
-            self.assertIn("Package versions: would delete | 7", output)
+            self.assertIn("Package versions: would delete | 8", output)
 
     def test_deletes_only_the_selection(self):
         fake = FakeRegistries()
@@ -178,7 +218,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(code, 0)
         hub = [u for u in fake.deleted if "hub.docker.com" in u]
         self.assertEqual([u.split("/")[-2] for u in hub], [day(1), day(2)])
-        self.assertEqual(len(fake.deleted) - len(hub), 7)
+        self.assertEqual(len(fake.deleted) - len(hub), 8)
 
     def test_incomplete_listing_deletes_nothing(self):
         for fault in ({"hub_page_2_error": True}, {"hub_truncated": True},
@@ -191,7 +231,8 @@ class RunTest(unittest.TestCase):
                 self.assertEqual(fake.deleted, [])
 
     def test_empty_pattern_and_bad_keep_delete_nothing(self):
-        for env in ({"TAG_PATTERN": ""}, {"KEEP": "0"}, {"KEEP": "-1"}):
+        for env in ({"TAG_PATTERN": ""}, {"KEEP": "0"}, {"KEEP": "-1"},
+                    {"UNTAGGED_DAYS": "0"}, {"UNTAGGED_DAYS": ""}):
             fake = FakeRegistries()
             with self.assertRaises(cleanup.CleanupError):
                 run(fake, **env)
@@ -201,7 +242,8 @@ class RunTest(unittest.TestCase):
         fake = FakeRegistries(delete_status=400)
         code, _ = run(fake, REGISTRIES="ghcr")
         self.assertEqual(code, 1)
-        self.assertEqual(len(fake.deleted), 2)  # only the two indexes were tried
+        # only the two indexes and the unrelated orphan were tried
+        self.assertEqual(len(fake.deleted), 3)
 
 
 class RetryTest(unittest.TestCase):

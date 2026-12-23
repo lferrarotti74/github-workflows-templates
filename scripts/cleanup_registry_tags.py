@@ -96,19 +96,26 @@ def closure(start, edges):
 def deletion_order(roots, candidates, edges):
     """Sort candidates so that nothing is deleted before what references it.
 
-    roots are oldest first. Each root's children follow it directly, so that an
-    interrupted run leaves behind as few orphaned manifests as possible.
+    roots are oldest first. Each root's manifests, and the leftover indexes that
+    share them, stay together, so that an interrupted run leaves little behind.
+    Candidates unrelated to any root come last.
     """
     order_key = {}
     for position, root in enumerate(roots):
-        for digest in closure([root], edges):
+        group = closure([root], edges)
+        sharing = [d for d in candidates.difference(roots)
+                   if edges.get(d, set()) & group]
+        for digest in closure([root, *sharing], edges):
             order_key.setdefault(digest, position)
+
+    def entry(digest):
+        return order_key.get(digest, len(roots)), digest
 
     parents = dict.fromkeys(candidates, 0)
     for digest in candidates:
         for child in edges.get(digest, set()) & candidates:
             parents[child] += 1
-    ready = [(order_key[d], d) for d, n in parents.items() if n == 0]
+    ready = [entry(d) for d, n in parents.items() if n == 0]
     heapq.heapify(ready)
     ordered = []
     while ready:
@@ -117,29 +124,34 @@ def deletion_order(roots, candidates, edges):
         for child in edges.get(digest, set()) & candidates:
             parents[child] -= 1
             if parents[child] == 0:
-                heapq.heappush(ready, (order_key[child], child))
+                heapq.heappush(ready, entry(child))
     return ordered
 
 
-def plan_ghcr(versions, edges, delete_tags):
+def plan_ghcr(versions, edges, delete_tags, cutoff):
     """Order the package versions to delete.
 
-    versions:    {digest: {"id": int, "tags": [str]}}
+    versions:    {digest: {"id": int, "tags": [str], "updated": datetime}}
     edges:       {digest: {digests it references}}
     delete_tags: tags selected for deletion, oldest last
+    cutoff:      untagged versions newer than this are left alone
 
-    A version goes only if all its tags are selected (roots), or it is an
-    untagged manifest below a root, and nothing that survives references it.
+    Deleted: versions whose tags are all selected, and untagged leftovers. Kept:
+    everything reachable from a kept tag; recent untagged versions, which a
+    build may still be about to tag; untagged versions that reference something
+    a kept tag reaches; and whatever any of those references.
     """
     selected = set(delete_tags)
     rank = {tag: i for i, tag in enumerate(reversed(delete_tags))}
     roots = {d for d, v in versions.items()
              if v["tags"] and set(v["tags"]) <= selected}
-    candidates = {
-        d for d in closure(roots, edges)
-        if d in versions and set(versions[d]["tags"]) <= selected
-    }
-    candidates -= closure(set(versions) - candidates, edges)
+    untagged = {d for d, v in versions.items() if not v["tags"]}
+    live = closure(set(versions) - untagged - roots, edges)
+    keep = live | {
+        d for d in untagged
+        if versions[d]["updated"] > cutoff or edges.get(d, set()) & live}
+    keep |= set(versions) - untagged - roots
+    candidates = set(versions) - closure(keep, edges)
     oldest_first = sorted(roots & candidates,
                           key=lambda d: min(rank[t] for t in versions[d]["tags"]))
     return deletion_order(oldest_first, candidates, edges)
@@ -156,6 +168,10 @@ def manifest_edges(digest, manifest):
     if manifest.get("subject"):
         pairs.append((digest, manifest["subject"]["digest"]))
     return pairs
+
+
+def parse_time(text):
+    return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
 # --- HTTP ------------------------------------------------------------------
@@ -293,8 +309,8 @@ class DockerHub:
 class Ghcr:
     name = "GHCR"
 
-    def __init__(self, http, token):
-        self.http, self.token = http, token
+    def __init__(self, http, token, cutoff):
+        self.http, self.token, self.cutoff = http, token, cutoff
         self.manifests = {}  # immutable, so safe to cache by (image, digest)
 
     def api_headers(self):
@@ -316,7 +332,9 @@ class Ghcr:
                 f"{url}?per_page=100&page={page}", self.api_headers())
             for item in batch:
                 versions[item["name"]] = {
-                    "id": item["id"], "tags": item["metadata"]["container"]["tags"]}
+                    "id": item["id"], "tags": item["metadata"]["container"]["tags"],
+                    "updated": max(parse_time(item["created_at"]),
+                                   parse_time(item["updated_at"]))}
             if 'rel="next"' not in headers.get("link", ""):
                 return versions
             page += 1
@@ -369,7 +387,8 @@ class Ghcr:
                 f"GHCR listing of {image} is incomplete: {len(missing)} registry "
                 f"tags have no package version, e.g. {sorted(missing)[:3]}")
         kept, delete = select_tags(tags, pattern, keep)
-        items = plan_ghcr(versions, self.references(image, versions), delete)
+        items = plan_ghcr(versions, self.references(image, versions), delete,
+                          self.cutoff)
         removed = {t for d in items for t in versions[d]["tags"]}
         for tag in delete:
             if tag not in removed:
@@ -452,11 +471,19 @@ def render(plan, dry_run):
     return "\n".join(lines) + "\n"
 
 
+def untagged_cutoff(env):
+    days = env.get("UNTAGGED_DAYS", "7")
+    if not days.isdigit() or int(days) < 1:
+        raise CleanupError("untagged_min_age_days must be a whole number of at least 1")
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return now - datetime.timedelta(days=int(days))
+
+
 def build_client(registry, env, http, dry_run):
     if registry == "ghcr":
         if not env.get("GITHUB_TOKEN"):
             raise CleanupError("GITHUB_TOKEN is required for GHCR")
-        return Ghcr(http, env["GITHUB_TOKEN"])
+        return Ghcr(http, env["GITHUB_TOKEN"], untagged_cutoff(env))
     user, secret = env.get("DOCKERHUB_USERNAME"), env.get("DOCKERHUB_TOKEN")
     if not dry_run and not (user and secret):
         raise CleanupError("DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are required")
