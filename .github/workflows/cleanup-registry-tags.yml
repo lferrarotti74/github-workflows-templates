@@ -52,7 +52,7 @@ jobs:
     name: Remove old image tags
     runs-on: ubuntu-latest
     # A large first cleanup can wait out GitHub's hourly API rate limit
-    timeout-minutes: 180
+    timeout-minutes: 350
     permissions:
       contents: read
       packages: write

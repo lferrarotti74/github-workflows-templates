@@ -210,7 +210,7 @@ jobs:
 - Notes:
   - GHCR: the calling repository needs the **Admin** role on the package (Package settings → Manage Actions access). A repository that published the package normally has it.
   - GitHub refuses to delete a public package version with more than 5,000 downloads.
-  - A first run with thousands of GHCR versions can pause up to an hour or more for GitHub's rate limits. If a run stops halfway, some untagged manifests can be left behind.
+  - A first run with thousands of GHCR versions can take several hours because of GitHub's rate limits; start it when no build is due. If a run stops halfway, a later run removes the untagged manifests left behind.
   - Docker Hub tags are deleted through `DELETE /v2/repositories/<owner>/<name>/tags/<tag>/`, which Docker's `hub-tool` uses but the current API reference does not document. A dry run does not prove that your token may delete.
   - Needs GitHub.com: the workflow loads its script with `job.workflow_sha`, which GitHub Enterprise Server does not provide.
 
