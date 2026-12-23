@@ -1,0 +1,5 @@
+[run]
+source = scripts
+branch = True
+# SonarQube needs paths relative to the repository root
+relative_files = True
