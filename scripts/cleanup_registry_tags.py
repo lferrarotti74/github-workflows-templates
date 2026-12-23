@@ -93,6 +93,34 @@ def closure(start, edges):
     return seen
 
 
+def deletion_order(roots, candidates, edges):
+    """Sort candidates so that nothing is deleted before what references it.
+
+    roots are oldest first. Each root's children follow it directly, so that an
+    interrupted run leaves behind as few orphaned manifests as possible.
+    """
+    order_key = {}
+    for position, root in enumerate(roots):
+        for digest in closure([root], edges):
+            order_key.setdefault(digest, position)
+
+    parents = dict.fromkeys(candidates, 0)
+    for digest in candidates:
+        for child in edges.get(digest, set()) & candidates:
+            parents[child] += 1
+    ready = [(order_key[d], d) for d, n in parents.items() if n == 0]
+    heapq.heapify(ready)
+    ordered = []
+    while ready:
+        _, digest = heapq.heappop(ready)
+        ordered.append(digest)
+        for child in edges.get(digest, set()) & candidates:
+            parents[child] -= 1
+            if parents[child] == 0:
+                heapq.heappush(ready, (order_key[child], child))
+    return ordered
+
+
 def plan_ghcr(versions, edges, delete_tags):
     """Order the package versions to delete.
 
@@ -112,33 +140,9 @@ def plan_ghcr(versions, edges, delete_tags):
         if d in versions and set(versions[d]["tags"]) <= selected
     }
     candidates -= closure(set(versions) - candidates, edges)
-
-    # Oldest root first, and each root's children right after it, so that an
-    # interrupted run leaves behind as few orphaned manifests as possible.
-    order_key = {}
-    for root in sorted(roots & candidates,
-                       key=lambda d: min(rank[t] for t in versions[d]["tags"])):
-        position = len(order_key)
-        for digest in closure([root], edges):
-            order_key.setdefault(digest, position)
-
-    parents = {d: 0 for d in candidates}
-    for digest in candidates:
-        for child in edges.get(digest, ()):
-            if child in parents:
-                parents[child] += 1
-    ready = [(order_key[d], d) for d, n in parents.items() if n == 0]
-    heapq.heapify(ready)
-    ordered = []
-    while ready:
-        _, digest = heapq.heappop(ready)
-        ordered.append(digest)
-        for child in edges.get(digest, ()):
-            if child in parents:
-                parents[child] -= 1
-                if parents[child] == 0:
-                    heapq.heappush(ready, (order_key[child], child))
-    return ordered
+    oldest_first = sorted(roots & candidates,
+                          key=lambda d: min(rank[t] for t in versions[d]["tags"]))
+    return deletion_order(oldest_first, candidates, edges)
 
 
 def manifest_edges(digest, manifest):
@@ -448,19 +452,31 @@ def render(plan, dry_run):
     return "\n".join(lines) + "\n"
 
 
+def build_client(registry, env, http, dry_run):
+    if registry == "ghcr":
+        if not env.get("GITHUB_TOKEN"):
+            raise CleanupError("GITHUB_TOKEN is required for GHCR")
+        return Ghcr(http, env["GITHUB_TOKEN"])
+    user, secret = env.get("DOCKERHUB_USERNAME"), env.get("DOCKERHUB_TOKEN")
+    if not dry_run and not (user and secret):
+        raise CleanupError("DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are required")
+    return DockerHub(http, user, secret if user else None)
+
+
+def apply_plans(plans, report):
+    failures = []
+    for client, plan in plans:
+        failures += client.delete(plan)
+    if failures:
+        report("### Failures\n" + "\n".join(f"- {f}" for f in failures))
+        return 1
+    report("All selected items were deleted.")
+    return 0
+
+
 def run(env, http, report):
     images, registries, pattern, keep, dry_run = parse_config(env)
-    clients = []
-    for registry in registries:
-        if registry == "dockerhub":
-            user, secret = env.get("DOCKERHUB_USERNAME"), env.get("DOCKERHUB_TOKEN")
-            if not dry_run and not (user and secret):
-                raise CleanupError("DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are required")
-            clients.append(DockerHub(http, user, secret if user else None))
-        else:
-            if not env.get("GITHUB_TOKEN"):
-                raise CleanupError("GITHUB_TOKEN is required for GHCR")
-            clients.append(Ghcr(http, env["GITHUB_TOKEN"]))
+    clients = [build_client(r, env, http, dry_run) for r in registries]
 
     def make_plans():
         return [(c, c.plan(image, pattern, keep)) for c in clients for image in images]
@@ -476,15 +492,7 @@ def run(env, http, report):
     fresh = make_plans()
     if [p["items"] for _, p in fresh] != [p["items"] for _, p in plans]:
         raise CleanupError("the registries changed during planning; nothing deleted, run again")
-
-    failures = []
-    for client, plan in fresh:
-        failures += client.delete(plan)
-    if failures:
-        report("### Failures\n" + "\n".join(f"- {f}" for f in failures))
-        return 1
-    report("All selected items were deleted.")
-    return 0
+    return apply_plans(fresh, report)
 
 
 def main():
