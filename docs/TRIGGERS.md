@@ -195,6 +195,8 @@ jobs:
   - `contents: read`
   - `packages: write` (the reusable workflow requests it, so the caller must grant it even for Docker Hub only or dry runs)
 - Best practice:
+  - Give cleanup its own Docker Hub token. A token with delete permission in the build's secret would let every build delete from any of your repositories.
+  - Before the first full run, delete a single tag: a dry run does not exercise either delete call.
   - Set `concurrency` in the caller, so two cleanups never run together.
   - Schedule it away from your image builds. If tags change while the run is planning, it stops without deleting.
 - What is deleted:
@@ -222,6 +224,9 @@ on:
       dry_run:
         type: boolean
         default: true
+      keep:
+        type: number
+        default: 30
 
 permissions:
   contents: read
@@ -237,12 +242,14 @@ jobs:
     with:
       images: lferrarotti74/speedtest-ookla
       tag_pattern: '^ubuntu-update-\d{4}-\d{2}-\d{2}$'
+      # fromJSON: a manual number input can arrive as a string
+      keep: ${{ fromJSON(inputs.keep || 30) }}
       # manual runs follow the checkbox; scheduled runs stay dry until the
       # repository variable REGISTRY_CLEANUP_ENABLED is 'true'
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || github.event_name == 'schedule' && vars.REGISTRY_CLEANUP_ENABLED != 'true' }}
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_CLEANUP_TOKEN }}
 ```
 
 ---
